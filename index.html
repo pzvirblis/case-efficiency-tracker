@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10131b">
+  <meta name="description" content="Personal case handling and SLA efficiency tracker">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <title>Case Efficiency Tracker</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0e1118;--panel:#171c27;--panel2:#202737;--line:#30394a;--text:#f4f6fb;--muted:#a6afc0;--green:#35c979;--red:#ff6677;--blue:#6c9cff;--amber:#f4bd55}
+    *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+    button,input{font:inherit} button{cursor:pointer;border:0;border-radius:14px;padding:14px 16px;font-weight:650;color:var(--text);background:var(--panel2)}
+    button:disabled{opacity:.45;cursor:not-allowed}.wrap{max-width:620px;margin:auto;padding:20px 16px calc(34px + env(safe-area-inset-bottom))}
+    header{display:flex;align-items:center;justify-content:space-between;margin:8px 0 22px}.brand{font-size:21px;font-weight:800;letter-spacing:-.4px}.sub{color:var(--muted);font-size:13px}
+    .screen{display:none}.screen.active{display:block}.panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px;margin:12px 0}
+    .eyebrow{font-size:12px;letter-spacing:1px;color:var(--muted);font-weight:750}.big{font-size:clamp(38px,12vw,56px);font-weight:800;letter-spacing:-2px;font-variant-numeric:tabular-nums;margin:4px 0}.mid{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}
+    .muted{color:var(--muted)}.green{color:var(--green)}.red{color:var(--red)}.amber{color:var(--amber)}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.case-btn{min-height:112px;text-align:left;border:1px solid var(--line);background:var(--panel);padding:14px}.case-btn strong{display:block;font-size:16px}.case-btn span{display:block;color:var(--muted);font-size:13px;margin-top:5px}.case-btn em{display:block;font-style:normal;font-size:22px;font-weight:800;margin-top:8px}.case-btn.selected{border:2px solid var(--green);padding:13px}
+    .primary{background:var(--green);color:#07150d}.secondary{background:var(--panel2)}.danger{background:#48212a;color:#ffdce1}.wide{width:100%}.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}.between{display:flex;justify-content:space-between;align-items:center;gap:12px}
+    .bar{height:9px;background:#30394a;border-radius:99px;overflow:hidden;margin:10px 0}.bar>div{height:100%;background:var(--green);width:0}
+    .nav{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:20px 0 0}.nav button{font-size:12px;padding:12px 4px;background:transparent;border:1px solid var(--line)}.nav button.active{background:var(--panel2);border-color:var(--blue)}
+    h2{font-size:20px;margin:12px 0}.stat{font-size:25px;font-weight:800;font-variant-numeric:tabular-nums}.field{display:block;margin:14px 0}.field label{display:block;color:var(--muted);font-size:13px;margin-bottom:7px}.field input{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:12px;color:var(--text);padding:13px}
+    .history-item{padding:12px 0;border-bottom:1px solid var(--line)}.history-item:last-child{border:0}.small{font-size:12px}.notice{font-size:12px;color:var(--muted);line-height:1.5}
+    .status{display:inline-block;padding:5px 9px;border-radius:99px;background:#193b2b;color:var(--green);font-size:12px;font-weight:750}.status.over{background:#49232c;color:var(--red)}
+    @media(min-width:520px){.wrap{padding-top:30px}.case-btn{min-height:125px}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header><div><div class="brand">Case Tracker</div><div class="sub">Personal case efficiency tracker</div></div><div class="status" id="headerStatus">READY</div></header>
+
+  <section id="home" class="screen active">
+    <div class="panel">
+      <div class="eyebrow">TODAY'S WORK MODE OCCUPANCY</div>
+      <div class="mid" id="homeOccupancy">00:00 / 60:00</div>
+      <div class="bar"><div id="homeBar"></div></div>
+      <div class="sub" id="homePercent">0% of daily target</div>
+    </div>
+    <div class="grid">
+      <button class="case-btn" onclick="showScreen('work')"><strong>▶ Work Mode</strong><span>Start or continue a case</span><em>Open →</em></button>
+      <button class="case-btn" onclick="showScreen('stats')"><strong>▥ Statistics</strong><span>Today's performance</span><em>View →</em></button>
+      <button class="case-btn" onclick="showScreen('history')"><strong>◷ Case History</strong><span>Completed cases</span><em>View →</em></button>
+      <button class="case-btn" onclick="showScreen('settings')"><strong>⚙ Settings</strong><span>Configure SLA targets</span><em>Edit →</em></button>
+    </div>
+    <p class="notice">Prototype only. Use anonymous timing data; never enter customer or confidential case information.</p>
+  </section>
+
+  <section id="work" class="screen">
+    <div class="between"><h2>Work Mode</h2><span class="status" id="workStatus">NOT RUNNING</span></div>
+    <div class="panel">
+      <div class="eyebrow">TOTAL TIME IN WORK MODE</div>
+      <div class="big" id="elapsed">00:00</div>
+      <div class="sub">This clock counts upwards and does not reset when you change classification.</div>
+      <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+      <div class="eyebrow">SLA TIME REMAINING</div>
+      <div class="big green" id="remaining">01:00</div>
+      <div id="slaStatus" class="sub">Select a case and start the timer.</div>
+    </div>
+    <h2>Case classification</h2>
+    <div class="grid" id="caseGrid"></div>
+    <div class="row" style="margin-top:14px">
+      <button class="primary" id="startBtn" onclick="startCase()">Start case</button>
+      <button class="secondary" id="completeBtn" onclick="completeCase()" disabled>Complete case</button>
+    </div>
+    <button class="danger wide" id="discardBtn" style="margin-top:9px" onclick="discardCase()" disabled>Discard current timer</button>
+    <p class="notice">Changing classification changes the total SLA allowance immediately. Elapsed work time continues uninterrupted. A negative remaining value means the case is overdue.</p>
+  </section>
+
+  <section id="stats" class="screen">
+    <h2>Today's statistics</h2>
+    <div class="panel"><div class="eyebrow">WORK MODE OCCUPANCY</div><div class="stat" id="statOccupancy">00:00</div><div class="sub" id="statTarget">Target: 60 minutes</div><div class="bar"><div id="statBar"></div></div></div>
+    <div class="grid">
+      <div class="panel"><div class="eyebrow">CASES COMPLETED</div><div class="stat" id="statCases">0</div></div>
+      <div class="panel"><div class="eyebrow">AVERAGE WORK TIME</div><div class="stat" id="statAverage">00:00</div></div>
+    </div>
+    <div class="panel"><div class="eyebrow">TOTAL ALLOCATED SLA</div><div class="stat" id="statAllowance">00:00</div><div class="sub">Sum of final classifications for completed cases</div></div>
+  </section>
+
+  <section id="history" class="screen">
+    <h2>Case history</h2>
+    <div class="panel" id="historyList"><div class="muted">No completed cases yet.</div></div>
+    <p class="notice">Only timing and selected case categories are stored on this device.</p>
+  </section>
+
+  <section id="settings" class="screen">
+    <h2>Settings</h2>
+    <div class="panel">
+      <div class="eyebrow">SLA ALLOWANCES · MINUTES</div>
+      <div class="field"><label>Tier 1 · Without investigation</label><input id="s0" type="number" min="0.1" step="0.1"></div>
+      <div class="field"><label>Tier 1 · With investigation</label><input id="s1" type="number" min="0.1" step="0.1"></div>
+      <div class="field"><label>Tier 2 · Without investigation</label><input id="s2" type="number" min="0.1" step="0.1"></div>
+      <div class="field"><label>Tier 2 · With investigation</label><input id="s3" type="number" min="0.1" step="0.1"></div>
+      <div class="field"><label>Daily work-mode occupancy target (minutes)</label><input id="target" type="number" min="1" step="1"></div>
+      <button class="primary wide" onclick="saveSettings()">Save settings</button>
+      <p class="notice">New settings apply to the current and future case immediately in this prototype. Completed case history keeps the allowance recorded when the case was completed.</p>
+    </div>
+    <div class="panel"><div class="eyebrow">DATA</div><button class="secondary wide" onclick="exportData()">Export statistics (JSON)</button><p class="notice">Data is stored locally in this browser. Export a backup before clearing browser data or changing phones.</p></div>
+  </section>
+
+  <nav class="nav">
+    <button class="active" data-screen="home" onclick="showScreen('home')">⌂<br>Home</button>
+    <button data-screen="work" onclick="showScreen('work')">▶<br>Work</button>
+    <button data-screen="stats" onclick="showScreen('stats')">▥<br>Stats</button>
+    <button data-screen="settings" onclick="showScreen('settings')">⚙<br>Settings</button>
+  </nav>
+</div>
+<script>
+const defaults={sla:[1,2,3,4],target:60};
+let settings=load('cet-settings',defaults), active=load('cet-active',null), history=load('cet-history',[]);
+let selected=0, tick=null;
+const names=['Tier 1 · Without investigation','Tier 1 · With investigation','Tier 2 · Without investigation','Tier 2 · With investigation'];
+const $=id=>document.getElementById(id);
+function load(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}
+function save(k,v){localStorage.setItem(k,JSON.stringify(v))}
+function fmt(sec){sec=Math.max(0,Math.floor(sec));return String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')}
+function signedFmt(sec){return sec<0?'-'+fmt(-sec):fmt(sec)}
+function elapsed(){return active?Math.max(0,(Date.now()-active.startedAt)/1000):0}
+function allowance(){return settings.sla[selected]*60}
+function todayKey(){let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function todayCases(){return history.filter(x=>x.day===todayKey())}
+function occupancy(){return todayCases().reduce((s,x)=>s+x.elapsed,0)+(active&&active.day===todayKey()?elapsed():0)}
+function showScreen(id){document.querySelectorAll('.screen').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.screen===id));if(id==='stats')renderStats();if(id==='history')renderHistory();if(id==='settings')renderSettings();if(id==='home')renderHome()}
+function renderGrid(){ $('caseGrid').innerHTML=names.map((n,i)=>`<button class="case-btn ${selected===i?'selected':''}" onclick="chooseCase(${i})"><strong>${n.split(' · ')[0]}</strong><span>${n.split(' · ')[1]}</span><em>${Number(settings.sla[i]).toFixed(2).replace(/\.00$/,'')} min</em></button>`).join('')}
+function chooseCase(i){selected=i;renderGrid();renderTimer()}
+function startCase(){if(active)return;active={startedAt:Date.now(),day:todayKey(),initial:selected};save('cet-active',active);updateButtons();renderTimer();tick=setInterval(renderTimer,250)}
+function completeCase(){if(!active)return;let e=elapsed(),a=allowance();history.unshift({day:active.day,finishedAt:Date.now(),elapsed:e,allowance:a,caseIndex:selected,initial:active.initial});save('cet-history',history);active=null;save('cet-active',null);clearInterval(tick);updateButtons();renderTimer();renderHome()}
+function discardCase(){if(!active)return;if(!confirm('Discard this timer? It will not be added to your history or occupancy.'))return;active=null;save('cet-active',null);clearInterval(tick);updateButtons();renderTimer();renderHome()}
+function updateButtons(){let running=!!active;$('startBtn').disabled=running;$('completeBtn').disabled=!running;$('discardBtn').disabled=!running;$('startBtn').textContent=running?'Case running':'Start case';$('workStatus').textContent=running?'RUNNING':'NOT RUNNING';$('headerStatus').textContent=running?'WORKING':'READY'}
+function renderTimer(){let e=elapsed(),r=allowance()-e;$('elapsed').textContent=fmt(e);$('remaining').textContent=signedFmt(r);$('remaining').className='big '+(r<0?'red':'green');$('slaStatus').textContent=!active?'Select a case and start the timer.':r<0?'Overdue by '+fmt(-r):'Remaining within current SLA';updateButtons();renderHome()}
+function renderHome(){let o=occupancy(),t=settings.target*60,p=Math.min(100,o/t*100);$('homeOccupancy').textContent=fmt(o)+' / '+fmt(t);$('homeBar').style.width=p+'%';$('homePercent').textContent=Math.floor(p)+'% of daily target'}
+function renderStats(){let list=todayCases(),o=occupancy(),sum=list.reduce((s,x)=>s+x.elapsed,0),allow=list.reduce((s,x)=>s+x.allowance,0);$('statOccupancy').textContent=fmt(o);$('statTarget').textContent='Target: '+settings.target+' minutes';$('statBar').style.width=Math.min(100,o/(settings.target*60)*100)+'%';$('statCases').textContent=list.length;$('statAverage').textContent=fmt(list.length?sum/list.length:0);$('statAllowance').textContent=fmt(allow)}
+function renderHistory(){$('historyList').innerHTML=history.length?history.slice(0,100).map(x=>`<div class="history-item"><div class="between"><strong>${names[x.caseIndex]}</strong><span class="${x.elapsed>x.allowance?'red':'green'}">${x.elapsed>x.allowance?'Over SLA':'Within SLA'}</span></div><div class="sub">${new Date(x.finishedAt).toLocaleString()} · Worked ${fmt(x.elapsed)} · Allowance ${fmt(x.allowance)}</div></div>`).join(''):'<div class="muted">No completed cases yet.</div>'}
+function renderSettings(){settings.sla.forEach((v,i)=>$('s'+i).value=v);$('target').value=settings.target}
+function saveSettings(){let vals=[0,1,2,3].map(i=>Number($('s'+i).value)),t=Number($('target').value);if(vals.some(x=>!Number.isFinite(x)||x<=0)||!Number.isFinite(t)||t<=0){alert('Please enter positive numbers for all SLA values and the occupancy target.');return}settings={sla:vals,target:t};save('cet-settings',settings);renderGrid();renderTimer();renderStats();alert('Settings saved.')}
+function exportData(){let blob=new Blob([JSON.stringify({settings,history,active},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='case-tracker-backup.json';a.click();URL.revokeObjectURL(url)}
+renderGrid();updateButtons();renderTimer();renderHome();if(active)tick=setInterval(renderTimer,250);
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body></html>
